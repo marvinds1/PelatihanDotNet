@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.swp
+.DS_Store
+TestResults/
+coverage/
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
