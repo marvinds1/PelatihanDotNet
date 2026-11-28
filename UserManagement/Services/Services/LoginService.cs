@@ -1,73 +1,55 @@
-﻿using DataAccess.Models;
+using DataAccess.Models;
 using DataAccess.Repositories;
 using Services.Dtos;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Utilities;
 
 namespace Services.Services
 {
     public class LoginService
     {
-        public readonly static LoginService Instance = new LoginService();
-        private readonly UserRepository userRepository = UserRepository.Instance;
-        private readonly LoginInfo loginInfo;
+        private readonly UserRepository _users;
+        private readonly LoginInfo _loginInfo = new();
 
-        static LoginService() { }
-        public LoginService()
+        public LoginService(UserRepository users)
         {
-            userRepository.Save(new Admin()
-            {
-                Username = "admin",
-                Password = "admin",
-            });
-
-            loginInfo = new LoginInfo();
+            _users = users;
         }
 
-        public LoginResponse Login(LoginRequest loginRequest)
+        public bool HasAdmin => _users.GetAll().OfType<Admin>().Any();
+
+        public OperationResult CreateAdmin(string username, string password)
         {
-            var userToLogin = userRepository.GetByUsername(loginRequest.Username);
+            if (HasAdmin) return OperationResult.Fail("An admin account already exists.");
+            if (string.IsNullOrWhiteSpace(username)) return OperationResult.Fail("Username is required.");
+            if (PasswordPolicy.Validate(password) is { } error) return OperationResult.Fail(error);
 
-            if(userToLogin is null || userToLogin.Password != loginRequest.Password) 
-            {
-                return new LoginResponse()
-                {
-                    Success = false,
-                    Error = "Wrong username or password."
-                };
-            }
+            var admin = new Admin { Username = username.Trim(), PasswordHash = PasswordHasher.Hash(password) };
+            return _users.TryAdd(admin) ? OperationResult.Ok() : OperationResult.Fail("Username is already taken.");
+        }
 
-            if(userToLogin is Member && ((Member)userToLogin).IsDisabled)
-                return new LoginResponse()
-                {
-                    Success = false,
-                    Error = "Your account has been disabled!"
-                };
+        public LoginResponse Login(LoginRequest request)
+        {
+            var user = _users.GetByUsername(request.Username);
+            if (user is null || !PasswordHasher.Verify(request.Password, user.PasswordHash))
+                return new LoginResponse { Success = false, Error = "Wrong username or password." };
 
-            loginInfo.Username = loginRequest.Username;
-            loginInfo.IsLoggedIn = true;
-            loginInfo.UserType = userToLogin is Admin ? UserType.ADMIN : UserType.MEMBER;
+            if (user is Member { IsDisabled: true })
+                return new LoginResponse { Success = false, Error = "Your account has been disabled!" };
 
-            return new LoginResponse()
-            {
-                Success = true
-            };
+            _loginInfo.Username = user.Username;
+            _loginInfo.IsLoggedIn = true;
+            _loginInfo.UserType = user is Admin ? UserType.ADMIN : UserType.MEMBER;
+
+            return new LoginResponse { Success = true };
         }
 
         public void Logout()
         {
-            loginInfo.IsLoggedIn = false;
-            loginInfo.Username = string.Empty;
-            loginInfo.UserType = null;
+            _loginInfo.IsLoggedIn = false;
+            _loginInfo.Username = string.Empty;
+            _loginInfo.UserType = null;
         }
 
-        public LoginInfo GetLoginInfo()
-        {
-            return loginInfo;
-        }
+        public LoginInfo GetLoginInfo() => _loginInfo;
     }
 }

@@ -1,78 +1,56 @@
-using Core.Features.Queries.CreateTableSpecification;
-using Core.Features.Queries.CreateTableSpecificationRedis;
-using Core.Features.Queries.GetAllTableSpecifications;
-using Core.Features.Queries.GetAllTableSpecificationsRedis;
-using Core.Features.Queries.GetTableSpecifications;
-using Core.Features.Queries.GetTableSpecificationsRedis;
+using System.ComponentModel.DataAnnotations;
+using Core.Features.Tables;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Application.Controllers
+namespace Application.Controllers;
+
+[Authorize]
+public class TableController : BaseController
 {
-    public class TableController : BaseController
+    private readonly IMediator _mediator;
+
+    public TableController(IMediator mediator)
     {
-        private readonly IMediator _mediator;
+        _mediator = mediator;
+    }
 
-        public TableController(IMediator mediator)
-        {
-            _mediator = mediator;
-        }
+    [Authorize(Roles = "Users,Admin")]
+    [HttpGet("Specification/{id:guid}")]
+    public Task<IActionResult> GetTableSpecification(Guid id, CancellationToken ct) => GetById(id, useCache: false, ct);
 
-        [Authorize(Roles = "Users")]
-        [HttpGet("Specification/{id}")]
-        public async Task<GetTableSpecificationsResponse> GetTableSpecifications(Guid id)
-        {
-            var request = new GetTableSpecificationsQuery()
-            {
-                TSpecificationId = id
-            };
-            var response = await _mediator.Send(request);
-            return response;
-        }
+    [HttpPost("Specification")]
+    public async Task<IActionResult> CreateTableSpecification([FromBody] CreateTableSpecificationQuery request, CancellationToken ct) =>
+        Ok(await _mediator.Send(request, ct));
 
-        [Authorize]
-        [HttpPost("Specification")]
-        public async Task<IActionResult> CreateTableSpecification([FromBody] CreateTableSpecificationQuery request)
-        {
-            var response = await _mediator.Send(request);
-            return Ok(response);
-        }
+    [HttpGet("Specification")]
+    public Task<IActionResult> GetAllTableSpecifications(
+        [FromQuery, Range(1, int.MaxValue)] int? page, [FromQuery, Range(1, 100)] int? pageSize, CancellationToken ct) =>
+        GetAll(page, pageSize, useCache: false, ct);
 
-        [Authorize]
-        [HttpGet("Specification")]
-        public async Task<IActionResult> GetAllTableSpecifications([FromQuery] GetAllTableSpecificationsQuery request)
-        {
-            var response = await _mediator.Send(request);
-            return Ok(response);
-        }
+    [HttpGet("Specification/Redis/{id:guid}")]
+    public Task<IActionResult> GetTableSpecificationRedis(Guid id, CancellationToken ct) => GetById(id, useCache: true, ct);
 
-        [Authorize]
-        [HttpGet("Specification/Redis/{id}")]
-        public async Task<GetTableSpecificationsRedisResponse> GetTableSpecificationsRedis(Guid id)
-        {
-            var request = new GetTableSpecificationsRedisQuery()
-            {
-                TableSpecificationId = id
-            };
-            var response = await _mediator.Send(request);
-            return response;
-        }
+    [HttpPost("Specification/Redis")]
+    public async Task<IActionResult> CreateTableSpecificationRedis([FromBody] CreateTableSpecificationRedisQuery request, CancellationToken ct) =>
+        Ok(await _mediator.Send(request, ct));
 
-        [Authorize]
-        [HttpPost("Specification/Redis")]
-        public async Task<IActionResult> CreateTableSpecificationRedis(CreateTableSpecificationRedisQuery request)
-        {
-            var response = await _mediator.Send(request);
-            return Ok(response);
-        }
+    [HttpGet("Specification/Redis")]
+    public Task<IActionResult> GetAllTableSpecificationsRedis(
+        [FromQuery, Range(1, int.MaxValue)] int? page, [FromQuery, Range(1, 100)] int? pageSize, CancellationToken ct) =>
+        GetAll(page, pageSize, useCache: true, ct);
 
-        [Authorize]
-        [HttpGet("Specification/Redis")]
-        public async Task<IActionResult> GetAllTableSpecificationsRedis([FromQuery] GetAllTableSpecificationsRedisQuery request)
-        {
-            var response = await _mediator.Send(request);
-            return Ok(response);
-        }
+    private async Task<IActionResult> GetById(Guid id, bool useCache, CancellationToken ct)
+    {
+        var result = await _mediator.Send(new GetTableSpecificationQuery(id, useCache), ct);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    private async Task<IActionResult> GetAll(int? page, int? pageSize, bool useCache, CancellationToken ct)
+    {
+        var result = await _mediator.Send(new GetAllTableSpecificationsQuery(page, pageSize, useCache), ct);
+        Response.Headers["X-Total-Count"] = result.TotalItems.ToString();
+        return Ok(result.Items);
     }
 }

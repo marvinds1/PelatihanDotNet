@@ -1,21 +1,19 @@
-﻿using DataAccess.Models;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using DataAccess.Models;
 
 namespace DataAccess.Repositories
 {
     public class UserRepository : Repository<BaseEntity>
     {
-        public static readonly UserRepository Instance = new UserRepository();
+        public BaseEntity? GetByUsername(string username) =>
+            _items.FirstOrDefault(item => string.Equals(item.Username, username, StringComparison.OrdinalIgnoreCase));
 
-        static UserRepository() { }
-
-        public BaseEntity? GetByUsername(string username)
+        public bool TryAdd(BaseEntity user)
         {
-            return _items.FirstOrDefault(item => item.Username == username);
+            if (string.IsNullOrWhiteSpace(user.Username) || GetByUsername(user.Username) is not null)
+                return false;
+
+            _items.Add(user);
+            return true;
         }
     }
 }

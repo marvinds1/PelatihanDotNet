@@ -1,13 +1,12 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
-namespace Persistence.Dtos.Auth
+namespace Persistence.Dtos.Auth;
+
+public class LoginDTO
 {
-    public class LoginDTO
-    {
-        [Required(ErrorMessage = "Masukkan emailmu")]
-        public string Email { get; set; }
+    [Required(ErrorMessage = "Masukkan emailmu"), StringLength(256)]
+    public string Email { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Masukkan kata sandi")]
-        public string Password { get; set; }
-    }
+    [Required(ErrorMessage = "Masukkan kata sandi"), StringLength(256)]
+    public string Password { get; set; } = string.Empty;
 }

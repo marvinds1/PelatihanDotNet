@@ -1,29 +1,31 @@
-﻿using Services.Dtos;
 using Services.Services;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Utilities;
 
 namespace UserManagement.UserInterfaces
 {
-
-    public static class UserManagementPage
+    public class UserManagementPage
     {
-        private static LoginService loginService = LoginService.Instance;
-        private static LoginInfo loginInfo = loginService.GetLoginInfo();
-        public static void Start()
-        {
-            if(loginInfo.UserType == UserType.ADMIN)
-            {
-                AdminPage.Start();
-            }
+        private readonly LoginService _loginService;
+        private readonly AdminPage _adminPage;
+        private readonly MemberPage _memberPage;
 
-            if (loginInfo.UserType == UserType.MEMBER)
+        public UserManagementPage(LoginService loginService, MemberService memberService)
+        {
+            _loginService = loginService;
+            _adminPage = new AdminPage(loginService, memberService);
+            _memberPage = new MemberPage(loginService, memberService);
+        }
+
+        public void Start()
+        {
+            switch (_loginService.GetLoginInfo().UserType)
             {
-                MemberPage.Start();
+                case UserType.ADMIN:
+                    _adminPage.Start();
+                    break;
+                case UserType.MEMBER:
+                    _memberPage.Start();
+                    break;
             }
         }
     }

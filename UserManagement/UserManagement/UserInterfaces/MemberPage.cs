@@ -1,64 +1,45 @@
-﻿using Services.Dtos;
 using Services.Services;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Utilities;
 
 namespace UserManagement.UserInterfaces
 {
-    public static class MemberPage
+    public class MemberPage
     {
-        private static LoginService loginService = LoginService.Instance;
-        private static MemberService memberService = MemberService.Instance;
-        private static LoginInfo loginInfo = loginService.GetLoginInfo();
-        private static List<string> options = new List<string>()
+        private static readonly List<string> Options = new()
         {
             "Show Other Account (Member)",
             "Manage Password",
             "Logout"
         };
-        public static void Start()
-        {
-            while (loginInfo.IsLoggedIn)
-            {
-                var choice = Helpers.GetChoice(options);
 
-                switch(choice)
+        private readonly LoginService _loginService;
+        private readonly MemberService _memberService;
+
+        public MemberPage(LoginService loginService, MemberService memberService)
+        {
+            _loginService = loginService;
+            _memberService = memberService;
+        }
+
+        public void Start()
+        {
+            var info = _loginService.GetLoginInfo();
+            while (info.IsLoggedIn)
+            {
+                switch (Helpers.GetChoice(Options))
                 {
                     case 1:
-                        try
-                        {
-                            memberService.GetAllUsername();
-                        } catch(Exception e)
-                        {
-                            Console.WriteLine(e);
-                        }
+                        SharedActions.ShowMembers(_memberService);
                         break;
-
                     case 2:
-                        try
-                        {
-                            memberService.ManagePassword(loginInfo.Username);
-                        }
-                        catch (Exception e)
-                        {
-                            Console.WriteLine(e);
-                        }
+                        SharedActions.ChangePassword(_memberService, info.Username);
                         break;
-
+                    case 3:
+                        _loginService.Logout();
+                        Console.WriteLine("You've logged out.");
+                        break;
                     default:
-                        try
-                        {
-                            loginService.Logout();
-                            Console.WriteLine("You've logged out.");
-                        }
-                        catch (Exception e)
-                        {
-                            Console.WriteLine(e);
-                        }
+                        Console.WriteLine("Invalid option.");
                         break;
                 }
             }

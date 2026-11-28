@@ -1,9 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Linq.Expressions;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace Utilities
 {
@@ -11,26 +6,37 @@ namespace Utilities
     {
         public static int GetChoice(List<string> options)
         {
-            try
+            Console.WriteLine();
+            for (int i = 0; i < options.Count; i++)
+                Console.WriteLine($"{i + 1}. {options[i]}");
+            Console.WriteLine();
+            Console.WriteLine("Pick an option:");
+
+            return int.TryParse(Console.ReadLine(), out var choice) && choice >= 1 && choice <= options.Count
+                ? choice
+                : -1;
+        }
+
+        public static string ReadSecret(string prompt)
+        {
+            Console.WriteLine(prompt);
+            if (Console.IsInputRedirected)
+                return Console.ReadLine() ?? string.Empty;
+
+            var buffer = new StringBuilder();
+            while (true)
             {
-                Console.WriteLine();
-                for (int i = 0; i < options.Count; i++)
+                var key = Console.ReadKey(intercept: true);
+                if (key.Key == ConsoleKey.Enter) break;
+                if (key.Key == ConsoleKey.Backspace)
                 {
-                    Console.WriteLine($"{i+1}. {options[i]}");
+                    if (buffer.Length > 0) buffer.Length--;
+                    continue;
                 }
-                Console.WriteLine();
-                Console.WriteLine("Pick an option:");
-                var choice = int.Parse(Console.ReadLine() ?? "-1");
-
-                if (choice < 1 || choice > options.Count)
-                    return -1;
-
-                return choice;
+                if (!char.IsControl(key.KeyChar)) buffer.Append(key.KeyChar);
             }
-            catch (Exception e)
-            {
-                return -1;
-            }
+            Console.WriteLine();
+            return buffer.ToString();
         }
     }
 }

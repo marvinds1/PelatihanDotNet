@@ -1,8 +1,12 @@
-﻿namespace Persistence.Dtos.Auth
+using System.ComponentModel.DataAnnotations;
+
+namespace Persistence.Dtos.Auth;
+
+public class RefreshTokenRequest
 {
-    public class RefreshTokenRequest
-    {
-        public string AccessToken { get; set; }
-        public string RefreshToken { get; set; }
-    }
+    [Required, StringLength(4096)]
+    public string AccessToken { get; set; } = string.Empty;
+
+    [Required, StringLength(256)]
+    public string RefreshToken { get; set; } = string.Empty;
 }

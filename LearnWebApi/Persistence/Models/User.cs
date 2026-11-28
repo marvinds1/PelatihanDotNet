@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 
 namespace Persistence.Models;
@@ -10,6 +6,13 @@ namespace Persistence.Models;
 public class User : IdentityUser
 {
     [StringLength(100)]
-    public string Name { get; set; }
-    public string? RefreshToken { get; set; }
+    public string Name { get; set; } = string.Empty;
+
+    [StringLength(64)]
+    public string? RefreshTokenHash { get; set; }
+
+    [StringLength(64)]
+    public string? PreviousRefreshTokenHash { get; set; }
+
+    public DateTime? RefreshTokenExpiresAt { get; set; }
 }

@@ -1,23 +1,11 @@
-﻿using Services.Dtos;
 using Services.Services;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Net.WebSockets;
-using System.Reflection.Metadata.Ecma335;
-using System.Text;
-using System.Threading.Tasks;
 using Utilities;
 
 namespace UserManagement.UserInterfaces
 {
-    public static class AdminPage
+    public class AdminPage
     {
-        private static LoginService loginService = LoginService.Instance;
-        private static MemberService memberService = MemberService.Instance;
-        private static LoginInfo loginInfo = loginService.GetLoginInfo();
-
-        private static List<string> options = new List<string>()
+        private static readonly List<string> Options = new()
         {
             "Add member account",
             "Disable member account",
@@ -26,74 +14,44 @@ namespace UserManagement.UserInterfaces
             "Logout"
         };
 
-        public static void Start()
-        {
-            while (loginInfo.IsLoggedIn)
-            {
-                var choice = Helpers.GetChoice(options);
+        private readonly LoginService _loginService;
+        private readonly MemberService _memberService;
 
-                switch (choice)
+        public AdminPage(LoginService loginService, MemberService memberService)
+        {
+            _loginService = loginService;
+            _memberService = memberService;
+        }
+
+        public void Start()
+        {
+            var info = _loginService.GetLoginInfo();
+            while (info.IsLoggedIn)
+            {
+                switch (Helpers.GetChoice(Options))
                 {
                     case 1:
-                        try
-                        {
-                            Console.WriteLine("Enter member username:");
-                            var username = Console.ReadLine();
-                            Console.WriteLine();
-                            Console.WriteLine("Enter member password:");
-                            var password = Console.ReadLine();
-
-                            if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
-                                continue;
-
-                            memberService.AddNewMember(username, password);
-                        }
-                        catch (Exception e)
-                        {
-                            Console.WriteLine(e);
-                        }
+                        Console.WriteLine("Enter member username:");
+                        var username = Console.ReadLine() ?? string.Empty;
+                        var password = Helpers.ReadSecret("Enter member password:");
+                        SharedActions.Report(_memberService.AddNewMember(username, password), "Member added.");
                         break;
-
                     case 2:
-                        try
-                        {
-                            Console.WriteLine("Enter member username:");
-                            var username = Console.ReadLine();
-                            Console.WriteLine();
-
-                            memberService.DisableMember(username);
-                        }
-                        catch (Exception e)
-                        {
-                            Console.WriteLine(e);
-                        }
+                        Console.WriteLine("Enter member username:");
+                        SharedActions.Report(_memberService.DisableMember(Console.ReadLine() ?? string.Empty), "Member disabled.");
                         break;
-
                     case 3:
-                        try
-                        {
-                            memberService.GetAllUsername();
-                        }
-                        catch (Exception e)
-                        {
-                            Console.WriteLine(e);
-                        }
+                        SharedActions.ShowMembers(_memberService);
                         break;
-
                     case 4:
-                        try
-                        {
-                            memberService.ManagePassword(loginInfo.Username);
-                        }
-                        catch (Exception e)
-                        {
-                            Console.WriteLine(e);
-                        }
+                        SharedActions.ChangePassword(_memberService, info.Username);
                         break;
-
-                    default:
-                        loginService.Logout();
+                    case 5:
+                        _loginService.Logout();
                         Console.WriteLine("You've logged out.");
+                        break;
+                    default:
+                        Console.WriteLine("Invalid option.");
                         break;
                 }
             }

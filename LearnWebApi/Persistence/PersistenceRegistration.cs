@@ -2,30 +2,46 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Persistence.DatabaseContext;
-using Persistence.Models;
 using Persistence.Repositories;
+using Persistence.Repositories.RefreshToken;
+using StackExchange.Redis;
 
-namespace Persistence
+namespace Persistence;
+
+public static class PersistenceRegistration
 {
-    public static class PersistenceRegistration
+    public static readonly ServerVersion DefaultServerVersion = new MySqlServerVersion(new Version(8, 4, 0));
+
+    public static IServiceCollection AddPersistenceServices(this IServiceCollection services, IConfiguration configuration)
     {
-        public static IServiceCollection AddPersistenceServices(this IServiceCollection services, IConfiguration configuration)
+        var dbConnection = configuration.GetConnectionString("Database");
+        if (string.IsNullOrWhiteSpace(dbConnection))
+            throw new InvalidOperationException("ConnectionStrings:Database is not configured.");
+
+        var serverVersion = configuration["Database:ServerVersion"] is { Length: > 0 } v
+            ? ServerVersion.Parse(v)
+            : DefaultServerVersion;
+
+        services.AddDbContext<ApplicationDBContext>(opt =>
+            opt.UseMySql(dbConnection, serverVersion, mysql => mysql.EnableRetryOnFailure()));
+        services.AddDbContext<TableContext>(opt =>
+            opt.UseMySql(dbConnection, serverVersion, mysql => mysql.EnableRetryOnFailure()));
+
+        var redisConnection = configuration.GetConnectionString("Redis");
+        if (string.IsNullOrWhiteSpace(redisConnection))
         {
-            string dbConnection = configuration.GetConnectionString("Database");
-            string redisConnection = configuration.GetConnectionString("Redis");
-
-            services.AddDbContext<TableContext>(opt => opt.UseMySql(dbConnection, ServerVersion.AutoDetect(dbConnection)));
-            services.AddDbContext<ApplicationDBContext>(opt => opt.UseMySql(dbConnection, ServerVersion.AutoDetect(dbConnection)));
-
-            services.AddStackExchangeRedisCache(opt =>
-            {
-                opt.Configuration = redisConnection;
-            });
-            services.AddScoped<ITableSpecificationRepository, TableSpecificationRepository>();
-            
-
-            return services;
+            services.AddDistributedMemoryCache();
         }
-    }
+        else
+        {
+            var redisOptions = ConfigurationOptions.Parse(redisConnection);
+            redisOptions.AbortOnConnectFail = false;
+            services.AddStackExchangeRedisCache(opt => opt.ConfigurationOptions = redisOptions);
+        }
 
+        services.AddScoped<ITableSpecificationRepository, TableSpecificationRepository>();
+        services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
+
+        return services;
+    }
 }

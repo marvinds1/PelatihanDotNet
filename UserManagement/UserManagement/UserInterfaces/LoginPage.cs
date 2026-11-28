@@ -1,38 +1,31 @@
-﻿using Services.Dtos;
+using Services.Dtos;
 using Services.Services;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Utilities;
 
 namespace UserManagement.UserInterfaces
 {
-    public static class LoginPage
+    public class LoginPage
     {
-        public static void Start()
+        private readonly LoginService _loginService;
+
+        public LoginPage(LoginService loginService)
         {
-            var loginService = LoginService.Instance;
+            _loginService = loginService;
+        }
 
+        public void Start()
+        {
             Console.WriteLine("Enter username");
-            var username = Console.ReadLine() ?? "";
+            var username = Console.ReadLine() ?? string.Empty;
+            var password = Helpers.ReadSecret("Enter password");
 
-            Console.WriteLine("Enter password");
-            var password = Console.ReadLine() ?? "";
-
-            var loginResponse = loginService.Login(new LoginRequest()
-            {
-                Username = username,
-                Password = password
-            });
-
-            var loginInfo = loginService.GetLoginInfo();
+            var response = _loginService.Login(new LoginRequest { Username = username, Password = password });
+            var info = _loginService.GetLoginInfo();
 
             Console.WriteLine("==================================================");
-            if (!loginInfo.IsLoggedIn)
-                Console.WriteLine(loginResponse.Error);
-            else
-                Console.WriteLine($"Welcome, {loginInfo.Username}. You're logged in as {loginInfo.UserType}");
+            Console.WriteLine(info.IsLoggedIn
+                ? $"Welcome, {info.Username}. You're logged in as {info.UserType}"
+                : response.Error);
             Console.WriteLine("==================================================");
         }
     }

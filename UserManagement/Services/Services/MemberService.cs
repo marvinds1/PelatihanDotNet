@@ -1,91 +1,50 @@
-﻿using DataAccess.Models;
+using DataAccess.Models;
 using DataAccess.Repositories;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Services.Dtos;
+using Utilities;
 
 namespace Services.Services
 {
     public class MemberService
     {
-        public readonly static MemberService Instance = new MemberService();
-        private readonly UserRepository userRepository = UserRepository.Instance;
+        private readonly UserRepository _users;
 
-        static MemberService() { }
-
-        public void AddNewMember(string username, string password)
+        public MemberService(UserRepository users)
         {
-            var newMember = new Member()
-            {
-                Username = username,
-                Password = password
-            };
-
-            userRepository.Save(newMember);
+            _users = users;
         }
 
-        public void DisableMember(string username)
+        public OperationResult AddNewMember(string username, string password)
         {
-            var userToDisable = userRepository.GetByUsername(username);
+            if (string.IsNullOrWhiteSpace(username)) return OperationResult.Fail("Username is required.");
+            if (PasswordPolicy.Validate(password) is { } error) return OperationResult.Fail(error);
 
-            if (userToDisable is null || userToDisable is not Member)
-                return;
-
-            var user = (Member)userToDisable;
-            user.IsDisabled = true;
-            userRepository.Save(user);
+            var member = new Member { Username = username.Trim(), PasswordHash = PasswordHasher.Hash(password) };
+            return _users.TryAdd(member) ? OperationResult.Ok() : OperationResult.Fail("Username is already taken.");
         }
 
-        public void GetAllUsername()
+        public OperationResult DisableMember(string username)
         {
-            var members = userRepository.GetAll().OfType<Member>();
-            Console.WriteLine();
-            Console.WriteLine("List Account:");
-            foreach (var member in members)
-            {
-                Console.WriteLine(member.Username);
-            }
+            if (_users.GetByUsername(username) is not Member member)
+                return OperationResult.Fail("Member not found.");
+
+            member.IsDisabled = true;
+            return OperationResult.Ok();
         }
-        
-        public void ManagePassword(string Username)
+
+        public IReadOnlyList<string> GetAllUsernames() =>
+            _users.GetAll().OfType<Member>().Select(m => m.Username).ToList();
+
+        public OperationResult ChangePassword(string username, string newPassword, string confirmation)
         {
-            var NewPassword = "";
-            var NewPassword1 = "%%%%%%%%%%%%%%%%%";
-            Boolean tes = false;
-            while(NewPassword != NewPassword1)
-            {
-                Console.WriteLine();
-                if (tes)
-                {
-                    Console.WriteLine("PASSWORD YANG DIBERIKAN TIDAK SESUAI!!");
-                    Console.WriteLine();
-                }
-                Console.WriteLine("Masukkan Password yang Baru:");
-                NewPassword = Console.ReadLine();
-                Console.WriteLine("Masukkan Password yang Baru:");
-                NewPassword1 = Console.ReadLine();
-                if (NewPassword == "")
-                {
-                    Console.WriteLine("Password tidak boleh kosong!");
-                    NewPassword1 = "%%%%%%%%%%%%%%%%%";
-                    continue;
-                }
-                tes = true;
-            }
+            if (newPassword != confirmation) return OperationResult.Fail("Passwords do not match.");
+            if (PasswordPolicy.Validate(newPassword) is { } error) return OperationResult.Fail(error);
 
-            if (NewPassword == NewPassword1)
-            {
-                
-                var userToUpdate = userRepository.GetByUsername(Username);
-                if (userToUpdate is null)
-                    return;
+            var user = _users.GetByUsername(username);
+            if (user is null) return OperationResult.Fail("User not found.");
 
-                userToUpdate.Password = NewPassword;
-                
-                userRepository.Save(userToUpdate);
-            }
+            user.PasswordHash = PasswordHasher.Hash(newPassword);
+            return OperationResult.Ok();
         }
     }
 }
